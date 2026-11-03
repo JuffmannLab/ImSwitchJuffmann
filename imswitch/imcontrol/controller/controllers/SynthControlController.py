@@ -26,7 +26,8 @@ class SynthControlController(ImConWidgetController):
 
     def startPlayer(self, checked):
         config = self._widget.getConfig()
-        self._master.synthControlManager.startPlayer(config)
+        if not self._master.synthControlManager.startPlayer(config):
+            self._widget.stopClicked()  # not started (e.g. empty image), release the button
 
     def stopPlayer(self, checked):
         if self._widget.isPlaying():

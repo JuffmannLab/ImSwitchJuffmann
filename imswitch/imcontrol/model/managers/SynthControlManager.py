@@ -52,17 +52,32 @@ class SynthControlManager:
     def downloadImages(self):
         imagePath = Path(__file__).resolve().parents[4]
         imagePath = imagePath / "synthImages"
+        # Images already on the synthesizer (name, points): not downloaded again, otherwise
+        # every download adds the same images to the table again. The synthesizer keeps only
+        # the first 16 characters of the name.
+        existing = {(name.strip()[:16], int(points)) for _, points, name in (self.getImageTable() or [])}
         for imagefile in imagePath.glob("*.iip"):
             prj = imslib.ImageProject(str(imagefile))
             group = prj.ImageGroupContainer[0]
             for image in group:
+                key = (str(image.Name).strip()[:16], int(image.size()))
+                if key[1] == 0:
+                    self.__logger.info(f'{imagefile.name}: image "{key[0]}" is empty, not downloaded')
+                    continue
+                if key in existing:
+                    self.__logger.info(f'{imagefile.name}: image "{key[0]}" ({key[1]} points) is '
+                                       f'already on the synthesizer')
+                    continue
+                existing.add(key)
+                self.__logger.info(f'Downloading {imagefile.name}: "{key[0]}" ({key[1]} points)')
                 dl = imslib.ImageDownload(self.ims, image)
                 waiter = EventWaiter()
                 waiter.listen_for(list(EVENT_MESSAGES.keys()))
                 for evt in waiter._watched:
                     dl.ImageDownloadEventSubscribe(evt, waiter)
                 dl.StartDownload()
-                WaitOnEventsThenPrint(waiter, EVENT_MESSAGES, timeout=5.0)
+                # Large images (e.g. 32000 points, 512 kB) take longer than 5 s
+                WaitOnEventsThenPrint(waiter, EVENT_MESSAGES, timeout=30.0)
 
                 for evt in waiter._watched:
                     dl.ImageDownloadEventUnsubscribe(evt, waiter)
@@ -109,15 +124,33 @@ class SynthControlManager:
 
         table = imslib.ImageTableViewer(self.ims)
         imageID = config["imageID"]
+        # The image ID is the handle of the table entry (as shown in the widget), not its
+        # position: handles of erased images are not reused, so they can differ
+        entry = None
+        if imageID is not None:
+            for i in range(table.Entries()):
+                if int(table[i].Handle) == int(imageID):
+                    entry = table[i]
+                    break
+        # Playing a non-existing or empty image crashes the iMS library (and ImSwitch)
+        if entry is None:
+            self.__logger.error(f'Image {imageID} does not exist on the synthesizer '
+                                f'({table.Entries()} images)')
+            return False
+        if int(entry.NPts) == 0:
+            self.__logger.error(f'Image {imageID} ("{str(entry.Name).strip()}") has no '
+                                f'points, playback not started')
+            return False
         playerConfig = imslib.ImagePlayerConfiguration()
         playerConfig.Clock = PointClock.INTERNAL
         playerConfig.Trig = config["trigger"]
         playerConfig.rpts = config["repeatOption"]
         playerConfig.n_rpts = config["repeats"]
 
-        self.player = imslib.ImagePlayer(self.ims, table[imageID], config["clockrate"])
+        self.player = imslib.ImagePlayer(self.ims, entry, config["clockrate"])
         self.player.Config = playerConfig
         self.player.Play()
+        return True
 
     def stopPlayer(self):
         """ Stops the image playback and switches the output off (ClearTone, like the iMS

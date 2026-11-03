@@ -3,12 +3,14 @@ import threading
 import queue
 from typing import Iterable, Tuple, Any, Dict, Optional
 EVENT_MESSAGES = {
-    imslib.DownloadEvents_VERIFY_SUCCESS: "✅ Verify success!",
-    imslib.DownloadEvents_VERIFY_FAIL: "❌ Verify failed!",
-    imslib.DownloadEvents_DOWNLOAD_ERROR: "⚠️ Download error",
-    imslib.DownloadEvents_DOWNLOAD_FINISHED: "✅ Download finished",
-    imslib.DownloadEvents_DOWNLOAD_FAIL_MEMORY_FULL: "⚠️ Download failed: memory full",
-    imslib.DownloadEvents_DOWNLOAD_FAIL_TRANSFER_ABORT: "⚠️ Download failed: transfer aborted",
+    # Plain text: the Windows console (cp1252) can't print emoji, the print then raised a
+    # UnicodeEncodeError and aborted the image download
+    imslib.DownloadEvents_VERIFY_SUCCESS: "Verify success",
+    imslib.DownloadEvents_VERIFY_FAIL: "Verify failed!",
+    imslib.DownloadEvents_DOWNLOAD_ERROR: "Download error!",
+    imslib.DownloadEvents_DOWNLOAD_FINISHED: "Download finished",
+    imslib.DownloadEvents_DOWNLOAD_FAIL_MEMORY_FULL: "Download failed: memory full",
+    imslib.DownloadEvents_DOWNLOAD_FAIL_TRANSFER_ABORT: "Download failed: transfer aborted",
 }
 class EventWaiter(imslib.IEventHandler):
     """
@@ -68,4 +70,4 @@ def WaitOnEventsThenPrint(waiter: EventWaiter, event_messages: Dict[int, str], t
         print(f"Event : {friendly_msg}, params: {params}")
 
     except TimeoutError:
-        print("⏱️ Timed out waiting for events.")
+        print("Timed out waiting for events.")

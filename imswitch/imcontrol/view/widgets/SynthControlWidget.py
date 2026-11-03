@@ -86,8 +86,12 @@ class SynthControlWidget(Widget):
 
 
     def setImageTable(self, imageTableInfo):
+        """ Shows the image table of the synthesizer; the image list is rebuilt (not appended),
+        each entry stores the image ID, so the selection always matches the table. """
         rows = len(imageTableInfo)
         cols = 3
+        self.imageTable.clearContents()
+        self.currentImage.clear()
         self.imageTable.setRowCount(rows)
         self.imageTable.setColumnCount(cols)
         self.imageTable.setHorizontalHeaderLabels(["ID", "Image Points", "Name"])
@@ -98,7 +102,9 @@ class SynthControlWidget(Widget):
             self.imageTable.setItem(i,0,c1)
             self.imageTable.setItem(i,1,c2)
             self.imageTable.setItem(i,2,c3)
-            self.currentImage.addItem("ID: "+str(imageTableInfo[i][0]))
+            self.currentImage.addItem(
+                f"ID: {imageTableInfo[i][0]} ({imageTableInfo[i][2].strip()}, "
+                f"{imageTableInfo[i][1]} pts)", int(imageTableInfo[i][0]))
 
     def enableRepeatSpinBox(self, enable):
         self.programmedRepeats.setEnabled(enable)
@@ -107,7 +113,9 @@ class SynthControlWidget(Widget):
         config = {
             "clockrate": imslib.kHz(self.clockRateEdit.value()),
             "repeats": self.programmedRepeats.value(),
-            "imageID": self.currentImage.currentIndex()
+            "imageID": (self.currentImage.currentData()
+                        if self.currentImage.currentData() is not None
+                        else self.currentImage.currentIndex())
         }
 
         option_idx = self.repeatOptions.currentIndex()
