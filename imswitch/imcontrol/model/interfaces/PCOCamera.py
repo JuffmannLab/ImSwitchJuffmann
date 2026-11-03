@@ -136,11 +136,21 @@ class PCOCamera:
         if self.camera.acquisition_in_progress():
             self.camera.read_newest_image()
 
+    @_locked
     def setExposure(self, exposuretime):
         self.exposure_time = exposuretime
-        # it takes seconds as input variable, we change it to ms
-        self.camera.set_exposure(self.exposure_time*0.001)
+        # it takes seconds as input variable, we change it to ms.
+        # The PCO re-arms for new timings, which the firmware refuses while recording
+        # ("Arm is not possible while record active"), so the live acquisition is paused.
+        with self.camera.pausing_acquisition(clear=False):
+            self.camera.set_exposure(self.exposure_time*0.001)
         
+    @_locked
+    def _setFramePeriod(self, frame_time):
+        """ Sets the frame period (s); like the exposure, only possible with the acquisition paused. """
+        with self.camera.pausing_acquisition(clear=False):
+            self.camera.set_frame_period(frame_time=frame_time, adjust_exposure=self.adjust_exposure)
+
     @_locked
     def setBinning(self, binning):
         self.hbin = binning
@@ -248,9 +258,9 @@ class PCOCamera:
                 self.camera.set_device_variable('double_imaging_mode', True)
         elif property_name == 'Adjust Exposure Time for Frame Period':
             self.adjust_exposure = bool(property_value)
-            self.camera.set_frame_period(frame_time=float(self.camera.get_frame_period()), adjust_exposure=self.adjust_exposure)
+            self._setFramePeriod(float(self.camera.get_frame_period()))
         elif property_name == 'Set Frame Period':
-            self.camera.set_frame_period(frame_time=property_value, adjust_exposure=bool(property_value))
+            self._setFramePeriod(property_value)
         elif property_name == 'Buffer Frames':
             self.camera.setup_acquisition(property_value)
         elif property_name == 'Status Line':
