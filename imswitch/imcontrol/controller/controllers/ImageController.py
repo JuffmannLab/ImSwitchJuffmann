@@ -26,6 +26,16 @@ class ImageController(LiveUpdatedController):
         # the scales are updated when a shape changes (e.g. new ROI).
         self._pixelSizes = {name: self._setupInfo.detectors[name].managerProperties.get('pixelSizeUm')
                             for name in liveNames}
+        # Cameras registered to another camera ("displayRegistration" in the managerProperties:
+        # {"reference": name, "A": 2x2, "t": 2}, camera (row, col) = A @ reference (row, col) + t
+        # in full-sensor pixels) are shown rotated/mirrored/scaled onto the reference camera
+        self._registrations = {}
+        for name in liveNames:
+            reg = self._setupInfo.detectors[name].managerProperties.get('displayRegistration')
+            if reg and reg.get('reference') in liveNames and reg['reference'] != name:
+                self._registrations[name] = (reg['reference'], np.array(reg['A'], dtype=float),
+                                             np.array(reg['t'], dtype=float))
+        # Image shape and ROI position per camera; the layer transforms are updated when they change
         self._imageShapes = {}
         # Several cameras are shown next to each other (napari grid mode, can be toggled with
         # the grid button of the layer list)
@@ -73,8 +83,9 @@ class ImageController(LiveUpdatedController):
             # the levels are set automatically, so they can be adjusted by hand afterwards
             self._widget.setImage(detectorName, im)
 
-            if self._imageShapes.get(detectorName) != im.shape[:2]:
-                self._imageShapes[detectorName] = im.shape[:2]
+            geometry = (im.shape[:2], self._sensorOrigin(detectorName))
+            if self._imageShapes.get(detectorName) != geometry:
+                self._imageShapes[detectorName] = geometry
                 self._updateLayerScales()
                 self._shouldResetView = True
 
@@ -123,15 +134,48 @@ class ImageController(LiveUpdatedController):
         names = [name for name in self._imageShapes if name in self._pixelSizes]
         if not names:
             return
-        if all(self._pixelSizes[name] for name in names):
-            sizes = {name: float(self._pixelSizes[name]) for name in names}
-        else:
-            # Same displayed width: the size of a pixel is 1 / image width
-            sizes = {name: 1 / self._imageShapes[name][1] for name in names}
-        smallest = min(sizes.values())
-        for name in names:
-            self._widget.setLayerScale(name, sizes[name] / smallest)
+        registered = [name for name in names if name in self._registrations
+                      and self._registrations[name][0] in names]
+        if registered:
+            self._updateRegisteredTransforms(registered)
+            names = [name for name in names if name not in registered
+                     and name not in {self._registrations[n][0] for n in registered}]
+        if names:
+            if all(self._pixelSizes[name] for name in names):
+                sizes = {name: float(self._pixelSizes[name]) for name in names}
+            else:
+                # Same displayed width: the size of a pixel is 1 / image width
+                sizes = {name: 1 / self._imageShapes[name][0][1] for name in names}
+            smallest = min(sizes.values())
+            for name in names:
+                self._widget.setLayerScale(name, sizes[name] / smallest)
         self._widget.updateGridLayout()
+
+    def _sensorOrigin(self, detectorName):
+        """ (row, col) of the first image pixel on the sensor, and the binning. """
+        x0, y0 = self._master.detectorsManager.execOn(detectorName, lambda c: c.frameStart)
+        binning = self._master.detectorsManager.execOn(detectorName, lambda c: c.binning) or 1
+        return float(y0), float(x0), float(binning)
+
+    def _updateRegisteredTransforms(self, registered):
+        """ Shows registered cameras in the full-sensor pixel coordinates of their reference
+        camera, scaled so that the smallest pixel is one canvas unit. """
+        k = max(1.0, max(np.sqrt(abs(np.linalg.det(self._registrations[name][1])))
+                         for name in registered))
+
+        def toSensor(name):
+            # image pixel (row, col) -> full-sensor pixel: linear part and offset
+            r0, c0, b = self._imageShapes[name][1]
+            return b * np.eye(2), b * np.array([r0, c0])
+
+        for name in registered:
+            reference, A, t = self._registrations[name]
+            L, o = toSensor(reference)
+            self._widget.setLayerTransform(reference, k * L, k * o)
+            # reference sensor px = A^-1 (camera sensor px - t)
+            L, o = toSensor(name)
+            Ainv = np.linalg.inv(A)
+            self._widget.setLayerTransform(name, k * Ainv @ L, k * Ainv @ (o - t))
 
     def pixelToScene(self, detectorName, x, y):
         """ Pixel position of a detector image -> canvas coordinates of the ROI items. """

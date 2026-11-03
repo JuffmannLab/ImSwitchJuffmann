@@ -82,7 +82,20 @@ class ImageWidget(QtWidgets.QWidget):
 
     def setLayerScale(self, name, scale):
         """ Displayed size of one pixel of this layer (same in x and y). """
-        self.imgLayers[name].scale = (scale, scale)
+        layer = self.imgLayers[name]
+        layer.affine = np.eye(3)
+        layer.scale = (scale, scale)
+
+    def setLayerTransform(self, name, linear, offset):
+        """ Places the layer on the canvas with an affine transform: canvas (row, col) =
+        linear @ pixel (row, col) + offset. Used to show cameras registered to each other
+        (rotated/mirrored with respect to each other). """
+        layer = self.imgLayers[name]
+        layer.scale = (1, 1)
+        matrix = np.eye(3)
+        matrix[:2, :2] = linear
+        matrix[:2, 2] = offset
+        layer.affine = matrix
 
     def updateGridLayout(self):
         """ Recomputes the positions of the layers in grid mode; napari only does that when the
@@ -91,31 +104,24 @@ class ImageWidget(QtWidgets.QWidget):
             self.napariViewer._on_grid_change()
 
     def getLayerScale(self, name):
-        return float(self.imgLayers[name].scale[-1])
+        """ Displayed size of one pixel (geometric mean of both directions). """
+        linear = self.imgLayers[name]._data_to_world.linear_matrix[-2:, -2:]
+        return float(np.sqrt(abs(np.linalg.det(linear))))
 
     def setGridEnabled(self, enabled):
         """ Shows the layers next to each other instead of on top of each other. """
         self.napariViewer.grid.enabled = enabled
 
-    def _layerOffset(self, name):
-        """ (x, y) offset of the layer on the canvas: its translation plus its grid position. """
-        layer = self.imgLayers[name]
-        offset = np.asarray(layer.translate, dtype=float)[-2:] + \
-            np.asarray(layer._translate_grid, dtype=float)[-2:]
-        return offset[1], offset[0]
-
     def pixelToScene(self, name, x, y):
         """ Converts a pixel position (x = column, y = row) of this layer to the canvas
-        coordinates used by the ROI items. """
-        s = self.getLayerScale(name)
-        ox, oy = self._layerOffset(name)
-        return (x - 0.5) * s + ox + 0.5, (y - 0.5) * s + oy + 0.5
+        coordinates used by the ROI items (all transforms of the layer incl. its grid position). """
+        row, col = self.imgLayers[name].data_to_world((y - 0.5, x - 0.5))[-2:]
+        return col + 0.5, row + 0.5
 
     def sceneToPixel(self, name, x, y):
         """ Inverse of pixelToScene. """
-        s = self.getLayerScale(name)
-        ox, oy = self._layerOffset(name)
-        return (x - 0.5 - ox) / s + 0.5, (y - 0.5 - oy) / s + 0.5
+        row, col = self.imgLayers[name].world_to_data((y - 0.5, x - 0.5))[-2:]
+        return col + 0.5, row + 0.5
 
     def setImageDisplayLevels(self, name, minimum, maximum):
         # Set the slider range as well (full camera range for camera images, so the levels

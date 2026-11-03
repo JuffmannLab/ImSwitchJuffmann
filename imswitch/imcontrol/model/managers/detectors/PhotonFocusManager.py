@@ -65,7 +65,11 @@ class PhotonFocusManager(DetectorManager):
         } 
         
         super().__init__(detectorInfo, name, fullShape=fullShape, supportedBinnings=[1],
-                         model=model, parameters=parameters, actions=actions, croppable=False) 
+                         model=model, parameters=parameters, actions=actions, croppable=False)
+        # Position of the window from the cam file on the chip (used e.g. to register the
+        # display of other cameras to this one)
+        self._frameStart = (int(self.camera.getPropertyValue('Hstart')),
+                            int(self.camera.getPropertyValue('Vstart')))
 
     def getLatestFrame(self, is_save = False):
         # is_save is passed by RecordingManager.snap: wait for a fresh frame instead of

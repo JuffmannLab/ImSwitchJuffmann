@@ -202,15 +202,29 @@ class SettingsController(ImConWidgetController):
         frameStart = self._master.detectorsManager.execOnCurrent(lambda c: c.frameStart)
         ROI = self._widget.getROIGraphicsItem()
         # The ROI item is in canvas coordinates; the image can be scaled and shifted on the
-        # canvas (several cameras next to each other)
-        x, y = self._commChannel.sceneToPixel(detectorName, *ROI.position)
-        scale = self._commChannel.getDisplayScale(detectorName)
+        # canvas (several cameras next to each other) and rotated/mirrored (registered cameras)
+        x, y, width, height = self._sceneRectToPixel(detectorName, ROI.position, ROI.size)
 
         currentParams = self.getCurrentParams()
         currentParams.x0.setValue(frameStart[0] + int(round(x)))
         currentParams.y0.setValue(frameStart[1] + int(round(y)))
-        currentParams.width.setValue(int(round(ROI.size[0] / scale)))  # [0] is Width
-        currentParams.height.setValue(int(round(ROI.size[1] / scale)))  # [1] is Height
+        currentParams.width.setValue(int(round(width)))
+        currentParams.height.setValue(int(round(height)))
+
+    def _sceneRectToPixel(self, detectorName, position, size):
+        """ Canvas rectangle -> (x, y, width, height) in pixels of the detector image: the
+        bounding box of the four corners, which also works for rotated/mirrored images. """
+        corners = [self._commChannel.sceneToPixel(detectorName, position[0] + dx, position[1] + dy)
+                   for dx in (0, size[0]) for dy in (0, size[1])]
+        xs, ys = zip(*corners)
+        return min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
+
+    def _pixelRectToScene(self, detectorName, x, y, width, height):
+        """ Pixel rectangle of the detector image -> (position, size) on the canvas. """
+        corners = [self._commChannel.pixelToScene(detectorName, x + dx, y + dy)
+                   for dx in (0, width) for dy in (0, height)]
+        xs, ys = zip(*corners)
+        return (min(xs), min(ys)), (max(xs) - min(xs), max(ys) - min(ys))
 
     def updateFrameActionButtons(self, *, detector=None):
         """ Shows the frame-related buttons appropriate for the current frame
@@ -437,10 +451,8 @@ class SettingsController(ImConWidgetController):
 
         if customFrame:
             # 64 x 64 pixels in the centre of this detector's image, in canvas coordinates
-            scale = self._commChannel.getDisplayScale(detector.name)
-            ROIsize = (64 * scale, 64 * scale)
-            ROIpos = self._commChannel.pixelToScene(detector.name, detector.shape[0] / 2 - 32,
-                                                    detector.shape[1] / 2 - 32)
+            ROIpos, ROIsize = self._pixelRectToScene(detector.name, detector.shape[0] / 2 - 32,
+                                                     detector.shape[1] / 2 - 32, 64, 64)
 
             self.toggleROI(True, ROIpos, ROIsize)
             self.ROIchanged()
