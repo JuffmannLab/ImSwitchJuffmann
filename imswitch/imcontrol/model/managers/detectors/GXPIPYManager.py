@@ -144,6 +144,10 @@ class GXPIPYManager(DetectorManager):
         self.__logger.debug('stoplive')
 
     def finalize(self) -> None:
+        # Only once: closing the device a second time can crash the driver
+        if getattr(self, '_closed', False):
+            return
+        self._closed = True
         super().finalize()
         self.__logger.debug('Safely disconnecting the camera...')
         self.stopAcquisition()

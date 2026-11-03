@@ -1,3 +1,4 @@
+import atexit
 import logging
 import os
 import sys
@@ -52,8 +53,22 @@ def launchApp(app, mainView, moduleMainControllers):
             logger.error(f'Error closing {type(controller).__name__}')
             logger.error(traceback.format_exc())
 
-    # Exit
-    sys.exit(exitCode)
+    exitProcess(exitCode)
+
+
+def exitProcess(exitCode=0):
+    """ Exits after the controllers closed the devices: runs the atexit handlers and flushes
+    the logs, then ends the process directly. The normal interpreter teardown destroys the
+    remaining native objects (camera, synthesizer, NI-DAQ, Qt libraries) in an arbitrary order,
+    which sometimes crashed with an access violation after everything had been closed. """
+    try:
+        atexit._run_exitfuncs()
+    except Exception:
+        traceback.print_exc()
+    logging.shutdown()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(exitCode)
 
 
 # Copyright (C) 2020-2021 ImSwitch developers
