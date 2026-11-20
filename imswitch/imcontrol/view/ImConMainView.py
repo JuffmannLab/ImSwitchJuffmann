@@ -58,7 +58,7 @@ class ImConMainView(QtWidgets.QMainWindow):
             'FocusLock': _DockInfo(name='Focus Lock', yPosition=0),
             'MCLFocus': _DockInfo(name='Focus Lock', yPosition=0),
             'iScatFocus': _DockInfo(name='iScat Focus', yPosition=0),
-            'Laser': _DockInfo(name='Laser Control', yPosition=0),
+            'Laser': _DockInfo(name='Laser Control', yPosition=1),
             'EtSTED': _DockInfo(name='EtSTED', yPosition=0),
             'Positioner': _DockInfo(name='Positioner', yPosition=1),
             'Shutter': _DockInfo(name='Shutter', yPosition=2),

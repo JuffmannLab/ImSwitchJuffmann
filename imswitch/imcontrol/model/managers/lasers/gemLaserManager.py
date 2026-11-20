@@ -7,7 +7,7 @@ class gemLaserManager(LaserManager):
     """Laser Manager for a gem Laser which is controlled via Serial Port
     """
 
-    def __init__(self, laserInfo, name):
+    def __init__(self, laserInfo, name, **lowLevelManagers):
         super().__init__(laserInfo, name, isBinary = False, valueUnits = 'mW', valueDecimals = 1, isModulated = False)
 
         self.__logger = initLogger(self, instanceName=name)
@@ -24,11 +24,13 @@ class gemLaserManager(LaserManager):
             self.ser.readline()
 
             self.ser.write(b'ON\r\n')
+            print(self.ser.readline())
         else:
             self.ser.write(b'\r\n')
             self.ser.readline()
 
             self.ser.write(b'OFF\r\n')
+            print(self.ser.readline())
 
     def setValue(self, power):
         self.ser.write(b'\r\n')
@@ -36,6 +38,7 @@ class gemLaserManager(LaserManager):
 
         power_str = f'POWER={power}\r\n'.encode("utf-8")
         self.ser.write(power_str)
+        print(self.ser.readline())
 
     def finalize(self):
         try:
