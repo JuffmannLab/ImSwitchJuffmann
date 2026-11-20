@@ -23,3 +23,4 @@ from .DifferentialViewWidget import DifferentialViewWidget
 from .ShutterWidget import ShutterWidget
 from .iScatFocusWidget import iScatFocusWidget
 from .MCLFocusWidget import MCLFocusWidget
+from .DDSWidget import DDSWidget
