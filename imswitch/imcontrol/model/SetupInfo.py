@@ -267,6 +267,11 @@ class PulseStreamerInfo:
     ipAddress: Optional[str] = None
     """ IP address of Pulse Streamer hardware. """
 
+@dataclass(frozen=True)
+class DDSInfo:
+    comPort: Optional[str] = None
+
+
 
 @dataclass(frozen=True)
 class PyroServerInfo:
@@ -331,6 +336,8 @@ class SetupInfo:
     """ Pulse Streamer settings. """
 
     pyroServerInfo: PyroServerInfo = field(default_factory=PyroServerInfo)
+
+    dds: DDSInfo = field(default_factory=DDSInfo)
 
     _catchAll: CatchAll = None
 
