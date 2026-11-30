@@ -19,7 +19,7 @@ class DDSManager:
             self.__logger.info(f"Successfully connected to DDS on COM port {self.com}.")
             for i in range(4):
                 reply = self.setAmplitude(channel=i, amplitude='0')
-                self.__logger.info(f"test reply for channel {i}: {reply}")
+                #self.__logger.info(f"test reply for channel {i}: {reply}")
         
         """
         On startup, channels need to be zeroed.

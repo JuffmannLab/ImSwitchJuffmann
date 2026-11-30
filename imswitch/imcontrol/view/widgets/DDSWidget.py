@@ -6,6 +6,10 @@ from .basewidgets import Widget
 class DDSWidget(Widget):
 
     sigSetClicked = QtCore.Signal(bool)
+    sigTableCommandClicked = QtCore.Signal(bool)
+    sigAddRowClicked = QtCore.Signal(bool)
+    sigActivateRowsClicked = QtCore.Signal(bool)
+    sigDisplayTableClicked = QtCore.Signal(bool)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -108,16 +112,23 @@ class DDSWidget(Widget):
             QtWidgets.QHeaderView.Fixed
         )
 
-        self.rowLabel = QtWidgets.QLabel("Format: Row, Dwell(µs), Channel#, Frequency(MHz), Phase(°), Amplitude(0-1V)")
+        self.rowLabel = QtWidgets.QLabel("Format: Row Dwell(µs) Channel# Frequency(MHz) Phase(°) Amplitude(0-1V)")
         self.rowEdit = QtWidgets.QLineEdit()
         self.rowAddBtn = guitools.BetterPushButton("Add row")
 
-        self.rowIdx = QtWidgets.QSpinBox()
-        self.rowIdx.setRange(0, 14249)
-        self.rowDelBtn = guitools.BetterPushButton("Delete row")
+
+
+        self.rowStart = QtWidgets.QSpinBox()
+        self.rowStart.setRange(0, 14249)
+        self.rowStartLabel = QtWidgets.QLabel("Start")
+        self.rowEnd = QtWidgets.QSpinBox()
+        self.rowEnd.setRange(0, 14249)
+        self.rowEndLabel = QtWidgets.QLabel("End")
+        self.activeRowBtn = guitools.BetterPushButton("Activate Rows")
+        self.displayTableBtn = guitools.BetterPushButton("Display Rows")
 
         self.tableCommand = QtWidgets.QComboBox()
-        self.tableCommand.addItems(["TSAVE", "TSTOP", "TCLEAR", "TRUN", "TONCE"])
+        self.tableCommand.addItems(["TSAVE", "TSTOP", "TCLEAR", "TRUN", "TONCE", "TS"])
         self.tableCmdBtn = guitools.BetterPushButton("Send command")
 
         tableLayout.addWidget(self.tableCommand, 0, 0, 1, 2)
@@ -127,8 +138,14 @@ class DDSWidget(Widget):
         tableLayout.addWidget(self.rowEdit, 2, 0, 1, 2)
         tableLayout.addWidget(self.rowAddBtn, 2, 2, 1, 1)
 
-        tableLayout.addWidget(self.rowIdx, 3, 0, 1, 1)
-        tableLayout.addWidget(self.rowDelBtn, 3, 1, 1, 1)
+
+        tableLayout.addWidget(self.rowStartLabel, 3, 0, 1, 1)
+        tableLayout.addWidget(self.rowStart, 3, 1, 1, 1)
+        tableLayout.addWidget(self.activeRowBtn, 3, 2, 1, 1)
+        tableLayout.addWidget(self.rowEndLabel, 4, 0, 1, 1)
+        tableLayout.addWidget(self.rowEnd, 4, 1, 1, 1)
+        tableLayout.addWidget(self.displayTableBtn, 4, 2, 1, 1)
+
 
         tableLayout.addWidget(self.table, 0, 3, 5, 3)
 
@@ -149,6 +166,10 @@ class DDSWidget(Widget):
 
         #connect signals
         self.setChannelsBtn.clicked.connect(self.sigSetClicked)
+        self.tableCmdBtn.clicked.connect(self.sigTableCommandClicked)
+        self.rowAddBtn.clicked.connect(self.sigAddRowClicked)
+        self.activeRowBtn.clicked.connect(self.sigActivateRowsClicked)
+        self.displayTableBtn.clicked.connect(self.sigDisplayTableClicked)
 
         #Helper variables
         self.channels = [self.ch0, self.ch1, self.ch2, self.ch3]
@@ -167,3 +188,15 @@ class DDSWidget(Widget):
 
     def getAmplitude(self, int):
         return self.amplitudes[int].text()
+
+    def getTableCommand(self):
+        return self.tableCommand.currentText()
+
+    def getRowData(self):
+        return self.rowEdit.text()
+
+    def getDelRowId(self):
+        return self.rowIdx.value()
+
+    def getDisplayRange(self):
+        return self.rowStart.value(), self.rowEnd.value()
